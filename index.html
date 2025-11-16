@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>808 Cowbell Synthesizer (Web Audio API)</title>
+    
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            background-color: #1a1a1a;
+            color: #e0e0e0;
+        }
+        
+        h1 {
+            color: #4CAF50; /* 緑色 */
+            margin-bottom: 30px;
+        }
+        
+        #cowbellButton {
+            padding: 20px 40px;
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #1a1a1a;
+            background-color: #ffeb3b; /* 黄色 */
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: background-color 0.1s ease, transform 0.05s ease;
+            box-shadow: 0 5px #fbc02d;
+        }
+        
+        #cowbellButton:active {
+            background-color: #fbc02d; /* クリック時の濃い黄色 */
+            transform: translateY(4px);
+            box-shadow: 0 1px #fbc02d;
+        }
+        
+        .note {
+            margin-top: 20px;
+            font-size: 0.9em;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+    
+    <h1>🎵 TR-808風 カウベル・シンセ</h1>
+    <button id="cowbellButton">COWBELLを鳴らす</button>
+    <p class="note">※ クリックして音を鳴らしてください</p>
+
+    <script>
+        /**
+         * Web Audio APIを使用してカウベルの音を合成・再生します。
+         */
+        function playCowbell() {
+            // ブラウザ互換性を考慮した AudioContext の取得
+            const context = new (window.AudioContext || window.webkitAudioContext)();
+            
+            // 808カウベルの一般的な合成パラメーター
+            const freq1 = 540; // 非整数比の周波数 1
+            const freq2 = 800; // 非整数比の周波数 2
+            const duration = 0.15; // 音の長さ（秒）
+            const now = context.currentTime;
+            
+            // 1. ゲイン（音量）ノード (エンベロープ制御用)
+            const gainNode = context.createGain();
+            gainNode.connect(context.destination);
+            
+            // エンベロープ設定 (短いパーカッシブな音)
+            gainNode.gain.setValueAtTime(0.01, now); 
+            gainNode.gain.linearRampToValueAtTime(0.5, now + 0.005); // 素早いアタック
+            gainNode.gain.exponentialRampToValueAtTime(0.001, now + duration); // 素早いディケイ
+
+            // 2. バンドパスフィルター (金属的な響きを強調)
+            const filter = context.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(2500, now); // センター周波数 2.5kHz
+            filter.Q.setValueAtTime(5, now); // Q値 (レゾナンス)
+            filter.connect(gainNode);
+
+            // 3. オシレーター 1 (矩形波)
+            const osc1 = context.createOscillator();
+            osc1.type = 'square';
+            osc1.frequency.setValueAtTime(freq1, now);
+            osc1.connect(filter);
+            
+            // 4. オシレーター 2 (矩形波)
+            const osc2 = context.createOscillator();
+            osc2.type = 'square';
+            osc2.frequency.setValueAtTime(freq2, now);
+            osc2.connect(filter);
+            
+            // 5. ノードの開始と停止
+            osc1.start(now);
+            osc2.start(now);
+            
+            osc1.stop(now + duration);
+            osc2.stop(now + duration);
+
+            // ブラウザによっては AudioContext が suspended 状態で始まるため、再開を試みる
+            if (context.state === 'suspended') {
+                context.resume();
+            }
+        }
+
+        // 6. イベントリスナーの設定
+        document.getElementById('cowbellButton').addEventListener('click', playCowbell);
+    </script>
+
+</body>
+</html>
